@@ -308,3 +308,91 @@ static func art_aabb(n: Node3D) -> AABB:
 		box = b if first else box.merge(b)
 		first = false
 	return box
+
+# ---------------------------------------------------------------- free CC0 pack models (Quaternius)
+## A model from art/packs/<pack>/<name>.gltf, toon-shaded, or null.
+static func pack(pack_name: String, name: String, ink := true) -> Node3D:
+	var path := "res://art/packs/%s/%s.gltf" % [pack_name, name]
+	if not _art_cache.has(path):
+		_art_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _art_cache[path]
+	if ps == null:
+		push_warning("missing pack model " + path)
+		return null
+	var n := ps.instantiate() as Node3D
+	Toon.apply_to_model(n, ink)
+	return n
+
+static func _put(parent: Node3D, n: Node3D, pos: Vector3, yaw := 0.0) -> Node3D:
+	if n == null:
+		return null
+	n.position = pos
+	n.rotation.y = yaw
+	parent.add_child(n)
+	return n
+
+## A small cottage built from the Medieval Village MegaKit's wall, roof and window pieces.
+## Pieces are 2 m modules at human size; the whole house is drawn at half size so it suits gnomes.
+## Faces +Z (front door under the gable), footprint 2 x 2 m like the old round hut.
+const KIT_SCALE := 0.5
+static func cottage(variant: int) -> Node3D:
+	var n := Node3D.new()
+	var k := Node3D.new()
+	k.scale = Vector3.ONE * KIT_SCALE
+	n.add_child(k)
+	var brick := variant % 2 == 1
+	var wall := "Wall_UnevenBrick_" if brick else "Wall_Plaster_"
+	var plan := [
+		# [piece, x, z, yaw]  — front (+Z), right (+X), back, left
+		[wall + "Window_Thin_Round", -1, 2, 0.0], [wall + "Door_Round", 1, 2, 0.0],
+		[wall + "Window_Wide_Round", 2, 1, PI / 2], [wall + "Straight", 2, -1, PI / 2],
+		[wall + "Straight", 1, -2, PI], [wall + "Window_Wide_Round", -1, -2, PI],
+		[wall + "Straight", -2, -1, -PI / 2], [wall + "Window_Wide_Round", -2, 1, -PI / 2],
+	]
+	for pc in plan:
+		_put(k, pack("mvk", pc[0]), Vector3(pc[1], 0, pc[2]), pc[3])
+		if String(pc[0]).ends_with("Window_Wide_Round"):
+			_put(k, pack("mvk", "Window_Wide_Round1"), Vector3(pc[1], 0, pc[2]), pc[3])
+		elif String(pc[0]).ends_with("Window_Thin_Round"):
+			_put(k, pack("mvk", "Window_Thin_Round1"), Vector3(pc[1], 0, pc[2]), pc[3])
+		elif String(pc[0]).ends_with("Door_Round"):
+			_put(k, pack("mvk", "Door_1_Round"), Vector3(pc[1] - 0.53, 0, pc[2]), pc[3])
+	for cx in [-2, 2]:
+		for cz in [-2, 2]:
+			_put(k, pack("mvk", "Corner_Exterior_Brick" if brick else "Corner_Exterior_Wood"), Vector3(cx, 0, cz))
+	_put(k, pack("mvk", "Roof_RoundTiles_4x4"), Vector3(0, 3, 0))
+	_put(k, pack("mvk", "Roof_Front_Brick4"), Vector3(0, 3, 2))
+	_put(k, pack("mvk", "Roof_Front_Brick4"), Vector3(0, 3, -2), PI)
+	_put(k, pack("mvk", "Floor_WoodDark"), Vector3(0, 0.02, 0))
+	_put(k, pack("mvk", "Prop_Chimney2" if brick else "Prop_Chimney"), Vector3(1.4, 3.6, -0.9))
+	solid(n, box_shape(2.1, 3.0, 2.1), Vector3(0, 1.5, 0))
+	return n
+
+## The wizard's tower: three storeys of the kit's uneven-brick walls under its round-tiled tower roof.
+static func stone_tower() -> Node3D:
+	var n := Node3D.new()
+	var k := Node3D.new()
+	k.scale = Vector3.ONE * KIT_SCALE
+	n.add_child(k)
+	for floor_i in 3:
+		var y := floor_i * 3.0
+		for side in 4:
+			var yaw := side * PI / 2
+			for along in [-1, 1]:
+				var piece := "Wall_UnevenBrick_Straight"
+				if floor_i == 0 and side == 0 and along == 1:
+					piece = "Wall_UnevenBrick_Door_Round"
+				elif floor_i > 0 and along == -1:
+					piece = "Wall_UnevenBrick_Window_Thin_Round"
+				var pos := Vector3(along, y, 2).rotated(Vector3.UP, yaw)
+				_put(k, pack("mvk", piece), pos, yaw)
+				if piece.ends_with("Thin_Round"):
+					_put(k, pack("mvk", "Window_Thin_Round1"), pos, yaw)
+				elif piece.ends_with("Door_Round"):
+					_put(k, pack("mvk", "Door_1_Round"), pos + Vector3(-0.53, 0, 0).rotated(Vector3.UP, yaw), yaw)
+		for cx in [-2, 2]:
+			for cz in [-2, 2]:
+				_put(k, pack("mvk", "Corner_Exterior_Brick"), Vector3(cx, y, cz))
+	_put(k, pack("mvk", "Roof_Tower_RoundTiles"), Vector3(0, 9, 0))
+	solid(n, box_shape(2.1, 6.0, 2.1), Vector3(0, 3.0, 0))
+	return n

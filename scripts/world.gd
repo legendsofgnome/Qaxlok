@@ -173,7 +173,38 @@ func _place(n: Node3D, o: Dictionary, y_off := 0.0) -> Node3D:
 	add_child(n)
 	return n
 
+## Village types drawn with free pack models (Quaternius, CC0) instead of the game's own.
+func _place_pack(t: String, o: Dictionary) -> bool:
+	var n: Node3D = null
+	var x := float(o["x"])
+	var z := float(o["z"])
+	match t:
+		"hut":
+			n = Props.cottage(absi(int(x * 7.0 + z * 13.0)) % 2)
+		"guardhouse":
+			n = Props.cottage(1)
+		"tower":
+			n = Props.stone_tower()
+		"crate":
+			n = Props.pack("mvk", "Prop_Crate")
+			if n:
+				n.scale = Vector3.ONE * 0.5
+				Props.solid(n, Props.box_shape(1.0, 1.0, 1.0), Vector3(0, 0.5, 0))
+		"merchwagon":
+			n = Props.pack("mvk", "Prop_Wagon")
+			if n:
+				n.scale = Vector3.ONE * 0.6
+				Props.solid(n, Props.box_shape(1.9, 1.5, 4.0), Vector3(0, 0.75, -1.1))
+	if n == null:
+		return false
+	var holder := Node3D.new()
+	holder.add_child(n)
+	_place(holder, o)
+	return true
+
 func _place_art(t: String, o: Dictionary) -> bool:
+	if _place_pack(t, o):
+		return true
 	var name := t
 	var c := str(o.get("c", ""))
 	if t == "hut" and c.begins_with("#"):
