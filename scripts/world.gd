@@ -23,7 +23,7 @@ const TREE_KINDS := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree
 const APPLE_TREE := "CommonTree_4"
 const TREE_SCALE := 0.62     # the nature kit's trees are about 7 m; this makes them a bit over 4
 
-const GROUND_COL := {"g": "#79b04f", "p": "#cdb07a", "s": "#e3cf9c", "w": "#6f8a5e", "m": "#5f9a4f"}
+const GROUND_COL := {"g": "#79b04f", "p": "#cdb07a", "s": "#e3cf9c", "w": "#7d7350", "m": "#5f9a4f"}
 
 var W := 0
 var H := 0
@@ -160,17 +160,34 @@ func _mid_col(px: float, pz: float) -> Color:
 func _build_water() -> void:
 	var p := PlaneMesh.new()
 	p.size = Vector2(W + 40, H + 40)
+	p.subdivide_width = int(W / 2.0)
+	p.subdivide_depth = int(H / 2.0)
 	var m := MeshInstance3D.new()
 	m.mesh = p
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.36, 0.62, 0.78, 0.78)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.15
-	mat.metallic_specular = 0.6
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/water.gdshader")
+	mat.set_shader_parameter("shore", _shore_map())
+	mat.set_shader_parameter("map_size", Vector2(W, H))
 	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.position = Vector3(W / 2.0, WATER_SURF, H / 2.0)
 	m.name = "Water"
 	add_child(m)
+
+## How deep the water is at each spot: 0 at the waterline, 1 at the river bed (0.4 m down).
+## Baked once from the ground heights (4 texels a tile) for the water shader's shallows and foam,
+## so the foam sits exactly where the bank slips under the surface.
+func _shore_map() -> ImageTexture:
+	const RES := 4
+	var w := W * RES
+	var h := H * RES
+	var img := Image.create(w, h, false, Image.FORMAT_L8)
+	for z in h:
+		for x in w:
+			var gy := height_at((x + 0.5) / RES, (z + 0.5) / RES)
+			var v := clampf((WATER_SURF - gy) / (WATER_SURF - WATER_BED), 0.0, 1.0)
+			img.set_pixel(x, z, Color(v, v, v))
+	return ImageTexture.create_from_image(img)
 
 ## Can Qaxlok stand here? Not in deep water, unless he is on a bridge or pier.
 func is_walkable(x: float, z: float) -> bool:
