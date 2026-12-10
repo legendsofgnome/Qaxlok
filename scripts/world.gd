@@ -10,7 +10,7 @@ const SUB := 2              # terrain vertices per tile edge
 
 ## Props drawn with the game's own exported models when art/props/<type>.glb exists.
 ## value: how it blocks the way — "box" (its footprint, a little smaller), "post" (a thin post), "trunk", "" (not at all)
-const ART_STATIC := {"wall": "box", "hut": "round", "tower": "round", "lantern": "post", "stump": "post", "stool": "",
+const ART_STATIC := {"hut": "round", "tower": "round", "lantern": "post", "stump": "post", "stool": "",
 	"cauldron": "round", "sign": "post", "jug": "", "flask": "", "planks": "", "buildsite": "", "fencePost": "post",
 	"penStake": "post", "guardhouse": "box", "gatearch": "pillars", "giantoak": "trunk", "festtent": "", "windmill": "round",
 	"millsails": "", "ruinslab": "box", "ruinpillar": "round", "merchwagon": "box", "bench": "", "crate": "box",
@@ -95,13 +95,19 @@ func height_at(x: float, z: float) -> float:
 func corner_col(cx: int, cz: int) -> Color:
 	var col := Color(0, 0, 0)
 	var n := 0
+	var path := 0.0
 	for dz in [-1, 0]:
 		for dx in [-1, 0]:
 			var t := tile(clampi(cx + dx, 0, W - 1), clampi(cz + dz, 0, H - 1))
 			col += Toon.hex(GROUND_COL.get(t, "#79b04f"))
+			if t == "p":
+				path += 1.0
 			n += 1
-	# vertex colours go to the shader as-is (linear), so convert from the usual sRGB hex colours
-	return (col / n).srgb_to_linear()
+	# vertex colours go to the shader as-is (linear), so convert from the usual sRGB hex colours;
+	# alpha carries how much of a path this corner is (the ground shader lays stones there)
+	var c := (col / n).srgb_to_linear()
+	c.a = path / n
+	return c
 
 func _build_terrain() -> void:
 	var st := SurfaceTool.new()
@@ -119,12 +125,20 @@ func _build_terrain() -> void:
 				quad.append([Vector3(px, height_at(px, pz), pz), col])
 			for k in [0, 1, 2, 0, 2, 3]:
 				st.set_color(quad[k][1])
+				st.set_uv(Vector2(quad[k][0].x, quad[k][0].z) * 0.45)
 				st.add_vertex(quad[k][0])
 	st.generate_normals()
+	st.generate_tangents()
 	var mesh := st.commit()
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	m.material_override = Toon.mat(Color.WHITE, false, true)
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/ground.gdshader")
+	gm.set_shader_parameter("brush", load("res://art/tex/T_BrushedNoise.png"))
+	gm.set_shader_parameter("clouds", load("res://art/tex/T_Noise_Terrain.png"))
+	gm.set_shader_parameter("stones", load("res://art/packs/mvk/tex/T_UnevenBrick_BaseColor.png"))
+	gm.set_shader_parameter("stones_n", load("res://art/packs/mvk/tex/T_UnevenBrick_Normal.png"))
+	m.material_override = gm
 	m.name = "Terrain"
 	add_child(m)
 	var body := StaticBody3D.new()

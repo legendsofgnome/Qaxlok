@@ -12,6 +12,15 @@ static func shader() -> Shader:
 	return _shader
 
 static var _outline_smooth: ShaderMaterial
+static var _outline_color: ShaderMaterial
+## Ink for textured kit models, whose smoothed normals are packed into the vertex colour.
+static func outline_color() -> ShaderMaterial:
+	if _outline_color == null:
+		_outline_color = ShaderMaterial.new()
+		_outline_color.shader = load("res://shaders/ink.gdshader")
+		_outline_color.set_shader_parameter("ink_color", OUTLINE_COLOR)
+		_outline_color.set_shader_parameter("use_color_normal", true)
+	return _outline_color
 static func outline(smooth: bool = false) -> ShaderMaterial:
 	if smooth and _outline_smooth != null:
 		return _outline_smooth
@@ -55,23 +64,28 @@ static func apply_to_model(root: Node, ink: bool = true) -> void:
 			var src := mi.mesh.surface_get_material(i)
 			var base := Color.WHITE
 			var tex: Texture2D = null
+			var nrm: Texture2D = null
 			var cut := 0.0
 			var two_sided := false
 			if src is BaseMaterial3D:
 				var bm := src as BaseMaterial3D
 				base = bm.albedo_color
 				tex = bm.albedo_texture
+				if bm.normal_enabled:
+					nrm = bm.normal_texture
 				if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 					cut = bm.alpha_scissor_threshold
 				two_sided = bm.cull_mode == BaseMaterial3D.CULL_DISABLED
+				if bm.resource_name.contains("Glass"):
+					base = Color("#34465a")       # the kit's window glass is a loud blue; a dusky pane reads better
 			if tex != null:
-				mi.set_surface_override_material(i, mat_tex(base, tex, cut, ink and cut == 0.0, two_sided and cut > 0.0))
+				mi.set_surface_override_material(i, mat_tex(base, tex, cut, ink and cut == 0.0, two_sided and cut > 0.0, nrm))
 			else:
 				mi.set_surface_override_material(i, mat(base, ink, true, 0.0, true))
 
 ## A toon material that paints with a texture (pack models). `cut` > 0 for cut-out leaves.
-static func mat_tex(c: Color, tex: Texture2D, cut: float = 0.0, ink: bool = true, two_sided: bool = false) -> ShaderMaterial:
-	var key := "tex|%s|%s|%s|%s|%s" % [c.to_html(), tex.resource_path if tex.resource_path != "" else str(tex.get_instance_id()), cut, ink, two_sided]
+static func mat_tex(c: Color, tex: Texture2D, cut: float = 0.0, ink: bool = true, two_sided: bool = false, nrm: Texture2D = null) -> ShaderMaterial:
+	var key := "tex|%s|%s|%s|%s|%s|%s" % [c.to_html(), _tid(tex), cut, ink, two_sided, _tid(nrm)]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
@@ -80,8 +94,11 @@ static func mat_tex(c: Color, tex: Texture2D, cut: float = 0.0, ink: bool = true
 	m.set_shader_parameter("use_texture", true)
 	m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("alpha_cut", cut)
+	if nrm != null:
+		m.set_shader_parameter("use_normal_map", true)
+		m.set_shader_parameter("normal_tex", nrm)
 	if ink:
-		m.next_pass = outline(true)
+		m.next_pass = outline_color()
 	_cache[key] = m
 	return m
 
@@ -91,3 +108,28 @@ static func shader_two_sided() -> Shader:
 		_shader2 = Shader.new()
 		_shader2.code = shader().code.replace("cull_back", "cull_disabled")
 	return _shader2
+
+static func _tid(t: Texture2D) -> String:
+	if t == null:
+		return "-"
+	return t.resource_path if t.resource_path != "" else str(t.get_instance_id())
+
+## A world-painted (triplanar) textured toon material, for walls and other plain shapes.
+static func mat_tri(tex_path: String, nrm_path: String, scale: float, tint := Color.WHITE, ink := true) -> ShaderMaterial:
+	var key := "tri|%s|%s|%s|%s|%s" % [tex_path, nrm_path, scale, tint.to_html(), ink]
+	if _cache.has(key):
+		return _cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = shader()
+	m.set_shader_parameter("albedo", tint)
+	m.set_shader_parameter("use_texture", true)
+	m.set_shader_parameter("triplanar", true)
+	m.set_shader_parameter("tri_scale", scale)
+	m.set_shader_parameter("albedo_tex", load(tex_path))
+	if nrm_path != "":
+		m.set_shader_parameter("use_normal_map", true)
+		m.set_shader_parameter("normal_tex", load(nrm_path))
+	if ink:
+		m.next_pass = outline(false)
+	_cache[key] = m
+	return m

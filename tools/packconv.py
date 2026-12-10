@@ -1,5 +1,5 @@
 # Pack .gltf -> slim .gltf for the cel-shaded Godot port: keeps only the base colour texture (resized),
-# drops normal/roughness maps, and stores smoothed normals in TANGENT for the ink outline shader.
+# drops normal/roughness maps, and keeps normal maps, stores smoothed normals in COLOR_0 for the ink outline shader.
 import json,sys,os,struct,numpy as np
 from PIL import Image
 src_dir,dst_dir,tex_size=sys.argv[1],sys.argv[2],int(sys.argv[3]);names=sys.argv[4:]
@@ -31,8 +31,8 @@ for nm in names:
             I=acc_read(J,buf,p['indices']).reshape(-1).astype(np.uint32)
             k=np.round(P*2000).astype(np.int64);u,inv=np.unique(k,axis=0,return_inverse=True);inv=inv.reshape(-1)
             S=np.zeros((len(u),3));np.add.at(S,inv,N);S=S[inv];nn=np.linalg.norm(S,axis=1);S[nn<1e-6]=N[nn<1e-6]
-            S/=np.maximum(np.linalg.norm(S,axis=1,keepdims=True),1e-9);T=np.hstack([S,np.ones((len(S),1))]).astype(np.float32)
-            na={'POSITION':add(P,5126,'VEC3',34962,True),'NORMAL':add(N,5126,'VEC3',34962),'TANGENT':add(T,5126,'VEC4',34962)}
+            S/=np.maximum(np.linalg.norm(S,axis=1,keepdims=True),1e-9);T=np.hstack([S*0.5+0.5,np.ones((len(S),1))]).astype(np.float32)   # smoothed normal, packed into COLOR_0
+            na={'POSITION':add(P,5126,'VEC3',34962,True),'NORMAL':add(N,5126,'VEC3',34962),'COLOR_0':add(T,5126,'VEC4',34962)}
             if 'TEXCOORD_0' in at:na['TEXCOORD_0']=add(acc_read(J,buf,at['TEXCOORD_0']).astype(np.float32),5126,'VEC2',34962)
             q={'attributes':na,'indices':add(I,5125,'SCALAR',34963)}
             if 'material' in p:q['material']=p['material']
@@ -50,6 +50,14 @@ for nm in names:
                 I0=Image.open(f'{src_dir}/{fn}');I0=I0.resize((min(tex_size,I0.width),min(tex_size,I0.height)),Image.LANCZOS);I0.save(dst)
             imgs.append({'uri':'tex/'+fn});texs.append({'source':len(imgs)-1})
             nmat['pbrMetallicRoughness']['baseColorTexture']={'index':len(texs)-1}
+        if 'normalTexture' in mt:
+            t=J['textures'][mt['normalTexture']['index']];fn=J['images'][t['source']]['uri']
+            gd=f'{src_dir}/../Textures/Normals Godot-Unity/{fn}'
+            srcn=gd if os.path.exists(gd) else f'{src_dir}/{fn}'
+            dst=f'{dst_dir}/tex/{fn}'
+            if not os.path.exists(dst):
+                I0=Image.open(srcn);I0=I0.resize((min(tex_size,I0.width),min(tex_size,I0.height)),Image.LANCZOS);I0.save(dst)
+            imgs.append({'uri':'tex/'+fn});texs.append({'source':len(imgs)-1});nmat['normalTexture']={'index':len(texs)-1}
         if mt.get('alphaMode'):nmat['alphaMode']=mt['alphaMode'];nmat['alphaCutoff']=mt.get('alphaCutoff',.5)
         mats.append(nmat)
     O={'asset':{'version':'2.0'},'scene':0,'scenes':J['scenes'],'nodes':J['nodes'],'meshes':meshes,'materials':mats,

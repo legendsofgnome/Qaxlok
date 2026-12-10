@@ -107,10 +107,24 @@ static func tower() -> Node3D:
 	solid(n, cyl_shape(0.92, 6.0), Vector3(0, 3.0, 0))
 	return n
 
+## A field wall of rough stones, 2.6 m tall (well over twice a gnome), one tile long, with a capstone row.
+## Painted by world position, so neighbouring pieces carry the stonework on without a seam.
+const WALL_H := 2.4
 static func wall() -> Node3D:
 	var n := Node3D.new()
-	mi(n, box(1.02, 0.9, 0.42), STONE, Vector3(0, 0.45, 0))
-	solid(n, box_shape(1.02, 1.0, 0.42), Vector3(0, 0.5, 0))
+	var stone := Toon.mat_tri("res://art/packs/mvk/tex/T_UnevenBrick_BaseColor.png", "res://art/packs/mvk/tex/T_UnevenBrick_Normal.png", 0.55)
+	var cap := Toon.mat_tri("res://art/packs/mvk/tex/T_UnevenBrick_BaseColor.png", "res://art/packs/mvk/tex/T_UnevenBrick_Normal.png", 0.9, Color(0.82, 0.8, 0.78))
+	var body := MeshInstance3D.new()
+	body.mesh = box(1.02, WALL_H, 0.72)
+	body.position = Vector3(0, WALL_H * 0.5, 0)
+	body.material_override = stone
+	n.add_child(body)
+	var top := MeshInstance3D.new()
+	top.mesh = box(1.06, 0.22, 0.86)
+	top.position = Vector3(0, WALL_H + 0.1, 0)
+	top.material_override = cap
+	n.add_child(top)
+	solid(n, box_shape(1.02, WALL_H + 0.2, 0.8), Vector3(0, (WALL_H + 0.2) * 0.5, 0))
 	return n
 
 static func fence_post() -> Node3D:
