@@ -183,6 +183,9 @@ static func sign_post() -> Node3D:
 	return n
 
 static func jug(c := "#8fc7c0") -> Node3D:
+	var pk := pack_scaled("rpg", "Potion1_Filled" if c == "#8fc7c0" else "Potion3_Filled", 0.32)
+	if pk:
+		return pk
 	var n := Node3D.new()
 	mi(n, sph(0.16, 0.3, 12), c, Vector3(0, 0.15, 0))
 	mi(n, cyl(0.05, 0.06, 0.12, 10), c, Vector3(0, 0.33, 0))
@@ -217,6 +220,10 @@ static func pot(broken: bool, is_barrel: bool) -> Node3D:
 	return n
 
 static func chest(open: bool) -> Node3D:
+	var pk := pack_scaled("rpg", "Chest_Open" if open else "Chest_Closed", 0.6)
+	if pk:
+		solid(pk, box_shape(0.95, 0.8, 0.8), Vector3(0, 0.4, 0))
+		return pk
 	var n := Node3D.new()
 	mi(n, box(0.7, 0.36, 0.46), "#8a5a30", Vector3(0, 0.18, 0))
 	mi(n, box(0.72, 0.05, 0.48), "#c9a24a", Vector3(0, 0.36, 0), Vector3.ZERO, false)
@@ -313,6 +320,8 @@ static func art_aabb(n: Node3D) -> AABB:
 ## A model from art/packs/<pack>/<name>.gltf, toon-shaded, or null.
 static func pack(pack_name: String, name: String, ink := true) -> Node3D:
 	var path := "res://art/packs/%s/%s.gltf" % [pack_name, name]
+	if not ResourceLoader.exists(path):
+		path = path.replace(".gltf", ".glb")
 	if not _art_cache.has(path):
 		_art_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	var ps: PackedScene = _art_cache[path]
@@ -322,6 +331,16 @@ static func pack(pack_name: String, name: String, ink := true) -> Node3D:
 	var n := ps.instantiate() as Node3D
 	Toon.apply_to_model(n, ink)
 	return n
+
+## A pack model under a holder node, scaled (so the holder can still be placed and scaled freely).
+static func pack_scaled(pack_name: String, name: String, s: float) -> Node3D:
+	var m := pack(pack_name, name)
+	if m == null:
+		return null
+	m.scale = Vector3.ONE * s
+	var h := Node3D.new()
+	h.add_child(m)
+	return h
 
 static func _put(parent: Node3D, n: Node3D, pos: Vector3, yaw := 0.0) -> Node3D:
 	if n == null:

@@ -170,8 +170,11 @@ func act() -> void:
 		"chest":
 			if it.state == 0:
 				it.state = 1
-				var lid := it.visual.get_node("Lid") as Node3D
-				create_tween().tween_property(lid, "rotation:x", -1.9, 0.35)
+				var lid := it.visual.get_node_or_null("Lid") as Node3D
+				if lid:
+					create_tween().tween_property(lid, "rotation:x", -1.9, 0.35)
+				else:
+					it.set_visual(Props.chest(true))
 				Save.add_to("chests", it.id)
 				var loot: String = it.extra.get("loot", "gems")
 				if loot == "gems":

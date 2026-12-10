@@ -16,6 +16,11 @@ const ART_STATIC := {"wall": "box", "hut": "round", "tower": "round", "lantern":
 	"millsails": "", "ruinslab": "box", "ruinpillar": "round", "merchwagon": "box", "bench": "", "crate": "box",
 	"beehive": "post", "dryrack": "", "herbbed": "", "rarefind": "", "blunder": "", "knife": "", "fork": "", "spoon": ""}
 var mill_sails: Array[Node3D] = []
+const MILL_SCALE := 0.7
+const MILL_HUB := Vector3(0.0141, 7.4037, 1.506)     # where the farm pack's windmill blades turn
+## Trees from the nature pack, picked by position so the same spot always grows the same tree.
+const TREE_KINDS := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "BirchTree_2", "PineTree_3"]
+const APPLE_TREE := "CommonTree_2"
 
 const GROUND_COL := {"g": "#79b04f", "p": "#cdb07a", "s": "#e3cf9c", "w": "#6f8a5e", "m": "#5f9a4f"}
 
@@ -190,6 +195,28 @@ func _place_pack(t: String, o: Dictionary) -> bool:
 			if n:
 				n.scale = Vector3.ONE * 0.5
 				Props.solid(n, Props.box_shape(1.0, 1.0, 1.0), Vector3(0, 0.5, 0))
+		"giantoak":
+			n = Props.pack_scaled("nature", "CommonTree_1", 3.4)
+			if n:
+				Props.solid(n, Props.cyl_shape(0.9, 3.0), Vector3(0, 1.5, 0))
+		"stump":
+			n = Props.pack_scaled("nature", "TreeStump_Moss", 0.6)
+			if n:
+				Props.solid(n, Props.cyl_shape(0.3, 1.0), Vector3(0, 0.5, 0))
+		"windmill":
+			n = Props.pack_scaled("farm", "TowerWindmill", MILL_SCALE)
+			if n:
+				Props.solid(n, Props.cyl_shape(1.55, 4.0), Vector3(0, 2.0, 0))
+		"millsails":
+			var b := Props.pack("farm", "TowerWindmill_Blades")
+			if b:
+				var hub := Node3D.new()
+				hub.position = MILL_HUB * MILL_SCALE
+				b.scale = Vector3.ONE * MILL_SCALE
+				hub.add_child(b)
+				n = Node3D.new()
+				n.add_child(hub)
+				mill_sails.append(hub)
 		"merchwagon":
 			n = Props.pack("mvk", "Prop_Wagon")
 			if n:
@@ -363,6 +390,7 @@ func _build_objects() -> void:
 			"dog":
 				var d := _place(_dog(), o)
 				animals.append({"node": d, "home": d.position, "t": 0.0, "target": d.position, "fast": true})
+	_scatter_plants()
 	_multimesh_trees(trees, false)
 	_multimesh_trees(apple_trees, true)
 
@@ -442,6 +470,8 @@ func _tree_xf(o: Dictionary) -> Transform3D:
 func _multimesh_trees(xfs: Array[Transform3D], apples: bool) -> void:
 	if xfs.is_empty():
 		return
+	if _pack_trees(xfs, apples):
+		return
 	var game_mesh := Props.art_mesh("appletree" if apples else "tree")
 	if game_mesh != null:
 		var mm0 := MultiMesh.new()
@@ -474,6 +504,97 @@ func _multimesh_trees(xfs: Array[Transform3D], apples: bool) -> void:
 		mmi.multimesh = mm
 		mmi.material_override = Toon.mat(Toon.hex(p[1]))
 		add_child(mmi)
+
+func _mesh_of(n: Node3D) -> Mesh:
+	if n == null:
+		return null
+	var mis := n.find_children("*", "MeshInstance3D", true, false)
+	var m: Mesh = (mis[0] as MeshInstance3D).mesh if mis.size() > 0 else null
+	n.free()
+	return m
+
+func _multimesh(mesh: Mesh, xfs: Array, material: Material) -> void:
+	if xfs.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	add_child(mmi)
+
+func _pack_trees(xfs: Array[Transform3D], apples: bool) -> bool:
+	var kinds: Array = [APPLE_TREE] if apples else TREE_KINDS
+	var meshes := []
+	for k in kinds:
+		var m := _mesh_of(Props.pack("nature", k))
+		if m == null:
+			return false
+		meshes.append(m)
+	var buckets := []
+	for k in kinds:
+		buckets.append([])
+	var fruit := []
+	for xf in xfs:
+		var o := xf.origin
+		var i := absi(int(o.x * 31.0 + o.z * 17.0)) % kinds.size()
+		var t := xf.scaled_local(Vector3.ONE * 1.05)
+		buckets[i].append(t)
+		if apples:
+			var aabb: AABB = meshes[0].get_aabb()
+			var mid := aabb.get_center() + Vector3(0, aabb.size.y * 0.12, 0)
+			for a in 6:
+				var ang := a * TAU / 6.0 + o.x
+				var d := Vector3(cos(ang) * aabb.size.x * 0.42, sin(a * 1.7) * aabb.size.y * 0.16, sin(ang) * aabb.size.z * 0.42)
+				fruit.append(t * Transform3D(Basis().scaled(Vector3.ONE * 0.11), mid + d))
+	var mat := Toon.mat(Color.WHITE, true, true, 0.0, true)
+	for i in kinds.size():
+		_multimesh(meshes[i], buckets[i], mat)
+	if apples:
+		var sph := SphereMesh.new()
+		sph.radial_segments = 10
+		sph.rings = 6
+		_multimesh(sph, fruit, Toon.mat(Color("#d8402e")))
+	return true
+
+## Grass tufts, flowers and bushes from the nature pack, scattered over open grass (not paths, not
+## next to things), the same every time.
+func _scatter_plants() -> void:
+	var near := {}
+	for o in objects:
+		near[Vector2i(int(floor(float(o["x"]))), int(floor(float(o["z"]))))] = true
+	var kinds := {"Grass_Short": [], "Grass": [], "Flowers": [], "Plant_1": [], "Bush_1": [], "Bush_2": [], "BushBerries_1": [], "Rock_Moss_3": []}
+	var chance := {"Grass_Short": 0.10, "Grass": 0.04, "Flowers": 0.025, "Plant_1": 0.012, "Bush_1": 0.006, "Bush_2": 0.006, "BushBerries_1": 0.004, "Rock_Moss_3": 0.004}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for z in H:
+		for x in W:
+			if tile(x, z) != "g":
+				continue
+			var blocked := false
+			for dz in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					if near.has(Vector2i(x + dx, z + dz)):
+						blocked = true
+			for k in kinds:
+				var r := rng.randf()
+				if blocked or r > chance[k]:
+					continue
+				var px := x + rng.randf_range(0.15, 0.85)
+				var pz := z + rng.randf_range(0.15, 0.85)
+				var s := rng.randf_range(0.5, 0.75) if k.begins_with("Bush") else rng.randf_range(0.6, 0.9)
+				var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s)
+				kinds[k].append(Transform3D(b, Vector3(px, height_at(px, pz), pz)))
+	var mat := Toon.mat(Color.WHITE, true, true, 0.0, true)
+	var mat_thin := Toon.mat(Color.WHITE, false, true, 0.0, true)     # no ink on grass blades: too busy
+	for k in kinds:
+		var m := _mesh_of(Props.pack("nature", k))
+		if m:
+			_multimesh(m, kinds[k], mat_thin if k.begins_with("Grass") else mat)
 
 func _sheep() -> Node3D:
 	var n := Node3D.new()
