@@ -343,7 +343,7 @@ static func pack(pack_name: String, name: String, ink := true) -> Node3D:
 		push_warning("missing pack model " + path)
 		return null
 	var n := ps.instantiate() as Node3D
-	Toon.apply_to_model(n, ink)
+	Toon.apply_to_model(n, ink, "nature" if pack_name == "snm" else "kit")
 	return n
 
 ## A pack model under a holder node, scaled (so the holder can still be placed and scaled freely).

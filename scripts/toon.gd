@@ -13,6 +13,14 @@ static func shader() -> Shader:
 
 static var _outline_smooth: ShaderMaterial
 static var _outline_color: ShaderMaterial
+static var _outline_uv2: ShaderMaterial
+static func outline_uv2() -> ShaderMaterial:
+	if _outline_uv2 == null:
+		_outline_uv2 = ShaderMaterial.new()
+		_outline_uv2.shader = load("res://shaders/ink.gdshader")
+		_outline_uv2.set_shader_parameter("ink_color", OUTLINE_COLOR)
+		_outline_uv2.set_shader_parameter("use_uv2_normal", true)
+	return _outline_uv2
 ## Ink for textured kit models, whose smoothed normals are packed into the vertex colour.
 static func outline_color() -> ShaderMaterial:
 	if _outline_color == null:
@@ -57,7 +65,8 @@ static func hex(s: String) -> Color:
 
 ## Give every mesh in an imported model (e.g. a .glb from Nomad Sculpt) the toon look,
 ## keeping its vertex paint and the colour of its own material.
-static func apply_to_model(root: Node, ink: bool = true) -> void:
+## mode: "" (game exports / OBJ packs), "kit" (smoothed normals in COLOR), "nature" (own vertex shading, normals in UV2)
+static func apply_to_model(root: Node, ink: bool = true, mode: String = "") -> void:
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		for i in mi.mesh.get_surface_count():
@@ -79,13 +88,13 @@ static func apply_to_model(root: Node, ink: bool = true) -> void:
 				if bm.resource_name.contains("Glass"):
 					base = Color("#34465a")       # the kit's window glass is a loud blue; a dusky pane reads better
 			if tex != null:
-				mi.set_surface_override_material(i, mat_tex(base, tex, cut, ink and cut == 0.0, two_sided and cut > 0.0, nrm))
+				mi.set_surface_override_material(i, mat_tex(base, tex, cut, ink and cut == 0.0, two_sided and cut > 0.0, nrm, mode))
 			else:
 				mi.set_surface_override_material(i, mat(base, ink, true, 0.0, true))
 
 ## A toon material that paints with a texture (pack models). `cut` > 0 for cut-out leaves.
-static func mat_tex(c: Color, tex: Texture2D, cut: float = 0.0, ink: bool = true, two_sided: bool = false, nrm: Texture2D = null) -> ShaderMaterial:
-	var key := "tex|%s|%s|%s|%s|%s|%s" % [c.to_html(), _tid(tex), cut, ink, two_sided, _tid(nrm)]
+static func mat_tex(c: Color, tex: Texture2D, cut: float = 0.0, ink: bool = true, two_sided: bool = false, nrm: Texture2D = null, mode: String = "kit") -> ShaderMaterial:
+	var key := "tex|%s|%s|%s|%s|%s|%s|%s" % [c.to_html(), _tid(tex), cut, ink, two_sided, _tid(nrm), mode]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
@@ -97,8 +106,11 @@ static func mat_tex(c: Color, tex: Texture2D, cut: float = 0.0, ink: bool = true
 	if nrm != null:
 		m.set_shader_parameter("use_normal_map", true)
 		m.set_shader_parameter("normal_tex", nrm)
+	if mode == "nature":
+		m.set_shader_parameter("use_vertex_color", true)
+		m.set_shader_parameter("shadow_floor", 0.55)
 	if ink:
-		m.next_pass = outline_color()
+		m.next_pass = outline_uv2() if mode == "nature" else outline_color()
 	_cache[key] = m
 	return m
 

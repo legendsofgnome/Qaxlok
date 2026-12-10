@@ -9,10 +9,23 @@ uniform vec4 ink_color : source_color = vec4(0.16, 0.10, 0.07, 1.0);
 uniform float width = 0.012;        // world units at 1 m from the camera
 uniform float max_width = 0.09;     // never fatter than this, however far away
 uniform bool use_smooth_normal = false;   // smoothed normal kept in TANGENT (models exported from the game, OBJ packs)
-uniform bool use_color_normal = false;    // ... or packed into COLOR (textured kits, whose TANGENT is needed for normal maps)
+uniform bool use_color_normal = false;
+uniform bool use_uv2_normal = false;      // ... or octahedral-packed into UV2 (nature kit, whose colours are its own soft shading)
+
+vec3 oct_decode(vec2 e) {
+	e = e * 2.0 - 1.0;
+	vec3 n = vec3(e.x, e.y, 1.0 - abs(e.x) - abs(e.y));
+	if (n.z < 0.0) {
+		n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+	}
+	return normalize(n);
+}    // ... or packed into COLOR (textured kits, whose TANGENT is needed for normal maps)
 
 void vertex() {
 	vec3 n = use_smooth_normal ? TANGENT : NORMAL;
+	if (use_uv2_normal) {
+		n = oct_decode(UV2);
+	}
 	if (use_color_normal) {
 		n = normalize(COLOR.rgb * 2.0 - 1.0);
 	}

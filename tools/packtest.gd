@@ -43,12 +43,12 @@ func _initialize() -> void:
 	elif what == "tower":
 		thing = Props.stone_tower()
 	else:
-		thing = Props.pack("mvk", what)
+		thing = Props.pack("snm", what.substr(4)) if what.begins_with("snm:") else Props.pack("mvk", what)
 	root3.add_child(thing)
 	var c := Vector3(0, 1.0, 0)
 	var r := float(args[2]) if args.size() > 2 else 6.0
 	for a in [0.0, PI / 2, PI, -PI / 2, 0.6]:
-		shots.append([c + Vector3(sin(a) * r, r * 0.45, cos(a) * r), c, "%s_%d" % [what, shots.size()]])
+		shots.append([c + Vector3(sin(a) * r, r * 0.45, cos(a) * r), c, "%s_%d" % [what.replace(":", "_"), shots.size()]])
 
 func _process(_d: float) -> bool:
 	if wait > 0:
