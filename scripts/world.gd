@@ -393,7 +393,7 @@ func _build_objects() -> void:
 				var tag := Label3D.new()
 				tag.text = nm
 				tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-				tag.position = Vector3(0, 1.45, 0)
+				tag.position = Vector3(0, 1.2, 0)
 				tag.font_size = 40
 				tag.pixel_size = 0.004
 				tag.outline_size = 10
@@ -575,7 +575,7 @@ func _pack_trees(xfs: Array[Transform3D], apples: bool) -> bool:
 			var mid := aabb.get_center() + Vector3(0, aabb.size.y * 0.12, 0)
 			for a in 6:
 				var ang := a * TAU / 6.0 + o.x
-				var d := Vector3(cos(ang) * aabb.size.x * 0.42, sin(a * 1.7) * aabb.size.y * 0.16, sin(ang) * aabb.size.z * 0.42)
+				var d := Vector3(cos(ang) * aabb.size.x * 0.3, sin(a * 1.7) * aabb.size.y * 0.12, sin(ang) * aabb.size.z * 0.3)
 				fruit.append(t * Transform3D(Basis().scaled(Vector3.ONE * 0.3), mid + d))
 	for i in kinds.size():
 		_multimesh(meshes[i], buckets[i], null)
@@ -583,7 +583,7 @@ func _pack_trees(xfs: Array[Transform3D], apples: bool) -> bool:
 		var sph := SphereMesh.new()
 		sph.radial_segments = 10
 		sph.rings = 6
-		_multimesh(sph, fruit, Toon.mat(Color("#d8402e")))
+		_multimesh(sph, fruit, Toon.mat(Color("#d8402e"), false))
 	return true
 
 ## Grass tufts, flowers and bushes from the nature pack, scattered over open grass (not paths, not

@@ -28,7 +28,13 @@ func _ready() -> void:
 				views.append({"name": want[0], "at": p + dir * want[2], "yaw": yaw, "pitch": 0.3, "dist": want[3]})
 				break
 	var mid := Vector3(w.W * 0.5, 0, w.H * 0.5)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--views="):
+			only = a.substr(8)
 	views.append({"name": "08_wide", "at": mid, "yaw": 0.3, "pitch": 0.85, "dist": 34.0})
+	if only != "":
+		views = views.filter(func(v): return only.split(",").has(v["name"]))
 	_next()
 
 ## The direction to look at `p` from with the fewest trees in the way.

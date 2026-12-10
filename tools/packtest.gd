@@ -40,6 +40,16 @@ func _initialize() -> void:
 		thing = Props.cottage(0)
 	elif what == "cottage1":
 		thing = Props.cottage(1)
+	elif what == "lineup":
+		thing = Node3D.new()
+		var names := ["Qaxlok", "Chipper", "Gerry", "Hecubah", "Dingleberry", "Chugglass", "Boomer", "Marchande", "Gurtrood", "Poky"]
+		for i in names.size():
+			var gm := Gnome.make(names[i], "#c0623a", "#d9483a")
+			gm.position = Vector3((i - 4.5) * 0.75, 0, 0)
+			thing.add_child(gm)
+		var w := Props.wall()
+		w.position = Vector3(-4.6, 0, -1.2)
+		thing.add_child(w)
 	elif what == "tower":
 		thing = Props.stone_tower()
 	else:

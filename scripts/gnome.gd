@@ -10,6 +10,7 @@ var _t := 0.0
 var _body: Node3D
 var _feet: Array[Node3D] = []
 var _model: Node3D
+var _parts := {}             # legL, legR, armL, armR, head of an exported villager
 
 static func make(gname: String, robe: String, hat: String, beard: String = "#f4f0e8", height_scale := 1.0) -> Gnome:
 	var g := Gnome.new()
@@ -20,10 +21,21 @@ static func make(gname: String, robe: String, hat: String, beard: String = "#f4f
 func _build(gname: String, robe: String, hat: String, beard: String, hs: float) -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	var art := "res://art/%s.glb" % gname.to_lower().replace(" ", "_")
-	if ResourceLoader.exists(art):
+	var key := gname.to_lower().replace(" ", "_")
+	var villager := "res://art/gnomes/%s.glb" % key        # exported from the browser game, one node per body part
+	var art := "res://art/%s.glb" % key                    # the artist's own model (Qaxlok)
+	if ResourceLoader.exists(villager):
+		_model = (load(villager) as PackedScene).instantiate()
+		Toon.apply_to_model(_model)
+		_body.add_child(_model)
+		for part in ["legL", "legR", "armL", "armR", "head"]:
+			var n := _model.find_child(part, true, false) as Node3D
+			if n:
+				_parts[part] = n
+	elif ResourceLoader.exists(art):
 		_model = (load(art) as PackedScene).instantiate()
 		Toon.apply_to_model(_model)
+		_model.scale = Vector3(1.12, 0.84, 1.12)            # the game draws its gnomes squashed a little, like this
 		_body.add_child(_model)
 	else:
 		Props.mi(_body, Props.cyl(0.16, 0.27, 0.52, 18), robe, Vector3(0, 0.3, 0))
@@ -57,6 +69,17 @@ func _process(delta: float) -> void:
 		_body.rotation.z = lerpf(_body.rotation.z, 0.0, 0.2)
 		_feet[0].position.z = lerpf(_feet[0].position.z, 0.0, 0.2)
 		_feet[1].position.z = lerpf(_feet[1].position.z, 0.0, 0.2)
+	if not _parts.is_empty():
+		var sw := sin(_t * step) * 0.7 if walking else 0.0
+		for k in ["legL", "legR", "armL", "armR"]:
+			if _parts.has(k):
+				var target: float = {"legL": -sw, "legR": sw, "armL": sw * 0.8, "armR": -sw * 0.8}[k]
+				if not walking and k.begins_with("arm"):
+					target = sin(_t * 1.7 + (0.0 if k == "armL" else 1.3)) * 0.04
+				var n: Node3D = _parts[k]
+				n.rotation.x = lerpf(n.rotation.x, target, 0.3)
+		if _parts.has("head"):
+			(_parts["head"] as Node3D).rotation.x = sin(_t * 12.0) * 0.06 if talking else lerpf((_parts["head"] as Node3D).rotation.x, 0.0, 0.2)
 	if talking:
 		_body.rotation.x = sin(_t * 12.0) * 0.02
 	else:
