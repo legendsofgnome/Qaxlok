@@ -8,6 +8,15 @@ const WATER_BED := -0.45
 const WATER_SURF := -0.06
 const SUB := 2              # terrain vertices per tile edge
 
+## Props drawn with the game's own exported models when art/props/<type>.glb exists.
+## value: how it blocks the way — "box" (its footprint, a little smaller), "post" (a thin post), "trunk", "" (not at all)
+const ART_STATIC := {"wall": "box", "hut": "round", "tower": "round", "lantern": "post", "stump": "post", "stool": "",
+	"cauldron": "round", "sign": "post", "jug": "", "flask": "", "planks": "", "buildsite": "", "fencePost": "post",
+	"penStake": "post", "guardhouse": "box", "gatearch": "pillars", "giantoak": "trunk", "festtent": "", "windmill": "round",
+	"millsails": "", "ruinslab": "box", "ruinpillar": "round", "merchwagon": "box", "bench": "", "crate": "box",
+	"beehive": "post", "dryrack": "", "herbbed": "", "rarefind": "", "blunder": "", "knife": "", "fork": "", "spoon": ""}
+var mill_sails: Array[Node3D] = []
+
 const GROUND_COL := {"g": "#79b04f", "p": "#cdb07a", "s": "#e3cf9c", "w": "#6f8a5e", "m": "#5f9a4f"}
 
 var W := 0
@@ -164,6 +173,44 @@ func _place(n: Node3D, o: Dictionary, y_off := 0.0) -> Node3D:
 	add_child(n)
 	return n
 
+func _place_art(t: String, o: Dictionary) -> bool:
+	var name := t
+	var c := str(o.get("c", ""))
+	if t == "hut" and c.begins_with("#"):
+		name = "hut_" + c.substr(1)
+	elif t == "herbbed" and c != "":
+		name = "herbbed_" + c
+	var n := Props.art(name)
+	if n == null:
+		n = Props.art(t)
+	if n == null:
+		return false
+	if t == "millsails":
+		var hub := Node3D.new()
+		hub.position = Vector3(0, 4.75, 1.6)
+		hub.add_child(n)
+		_place(Node3D.new(), o).add_child(hub)
+		mill_sails.append(hub)
+		return true
+	var box := Props.art_aabb(n)
+	var sz := box.size
+	var mid := box.get_center()
+	match ART_STATIC[t]:
+		"box":
+			Props.solid(n, Props.box_shape(sz.x * 0.9, maxf(sz.y, 1.0), sz.z * 0.9), Vector3(mid.x, maxf(sz.y, 1.0) * 0.5, mid.z))
+		"round":
+			var r := minf(sz.x, sz.z) * 0.45
+			Props.solid(n, Props.cyl_shape(r, maxf(sz.y, 1.0)), Vector3(mid.x, maxf(sz.y, 1.0) * 0.5, mid.z))
+		"post":
+			Props.solid(n, Props.cyl_shape(clampf(minf(sz.x, sz.z) * 0.3, 0.06, 0.3), 1.2), Vector3(0, 0.6, 0))
+		"trunk":
+			Props.solid(n, Props.cyl_shape(0.9, 3.0), Vector3(0, 1.5, 0))
+		"pillars":
+			for sx in [-2.1, 2.1]:
+				Props.solid(n, Props.box_shape(0.9, 3.3, 0.9), Vector3(sx, 1.65, 0))
+	_place(n, o)
+	return true
+
 func _interactable(kind: String, o: Dictionary, idx: int) -> Interactable:
 	var it := Interactable.new()
 	it.kind = kind
@@ -180,6 +227,8 @@ func _build_objects() -> void:
 	for i in objects.size():
 		var o: Dictionary = objects[i]
 		var t: String = o["t"]
+		if t in ART_STATIC and _place_art(t, o):
+			continue
 		match t:
 			"wizard":
 				spawn = Vector3(float(o["x"]), 0, float(o["z"]))
@@ -362,6 +411,19 @@ func _tree_xf(o: Dictionary) -> Transform3D:
 func _multimesh_trees(xfs: Array[Transform3D], apples: bool) -> void:
 	if xfs.is_empty():
 		return
+	var game_mesh := Props.art_mesh("appletree" if apples else "tree")
+	if game_mesh != null:
+		var mm0 := MultiMesh.new()
+		mm0.transform_format = MultiMesh.TRANSFORM_3D
+		mm0.mesh = game_mesh
+		mm0.instance_count = xfs.size()
+		for i in xfs.size():
+			mm0.set_instance_transform(i, xfs[i])
+		var mmi0 := MultiMeshInstance3D.new()
+		mmi0.multimesh = mm0
+		mmi0.material_override = Toon.mat(Color.WHITE, true, true, 0.0, true)
+		add_child(mmi0)
+		return
 	var parts := [
 		[Props.cyl(0.12, 0.17, 1.1, 10), "#7a5636", Vector3(0, 0.55, 0)],
 		[Props.sph(0.85, 1.4, 16), "#5fa84a" if not apples else "#6db455", Vector3(0, 1.75, 0)],
@@ -409,6 +471,8 @@ func _dog() -> Node3D:
 
 ## Sheep drift around their spot; Winkle trots about. Their bodies bob while they move.
 func _process(delta: float) -> void:
+	for sails in mill_sails:
+		sails.rotation.z += delta * 0.55
 	for a in animals:
 		var n: Node3D = a["node"]
 		a["t"] -= delta

@@ -4,26 +4,32 @@ class_name Toon
 const OUTLINE_COLOR := Color(0.16, 0.10, 0.07)
 static var _shader: Shader
 static var _cache := {}
-static var _outline: StandardMaterial3D
+static var _outline: ShaderMaterial
 
 static func shader() -> Shader:
 	if _shader == null:
 		_shader = load("res://shaders/toon.gdshader")
 	return _shader
 
-static func outline(width: float = 0.018) -> StandardMaterial3D:
-	if _outline == null:
-		_outline = StandardMaterial3D.new()
-		_outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_outline.cull_mode = BaseMaterial3D.CULL_FRONT
-		_outline.albedo_color = OUTLINE_COLOR
-		_outline.grow = true
-		_outline.grow_amount = width
-	return _outline
+static var _outline_smooth: ShaderMaterial
+static func outline(smooth: bool = false) -> ShaderMaterial:
+	if smooth and _outline_smooth != null:
+		return _outline_smooth
+	if not smooth and _outline != null:
+		return _outline
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/ink.gdshader")
+	m.set_shader_parameter("ink_color", OUTLINE_COLOR)
+	m.set_shader_parameter("use_smooth_normal", smooth)
+	if smooth:
+		_outline_smooth = m
+	else:
+		_outline = m
+	return m
 
 ## A flat colour material. `ink` adds the outline pass; `glow` makes it shine at night.
-static func mat(c: Color, ink: bool = true, vertex_color: bool = false, glow: float = 0.0) -> ShaderMaterial:
-	var key := "%s|%s|%s|%s" % [c.to_html(), ink, vertex_color, glow]
+static func mat(c: Color, ink: bool = true, vertex_color: bool = false, glow: float = 0.0, model: bool = false) -> ShaderMaterial:
+	var key := "%s|%s|%s|%s|%s" % [c.to_html(), ink, vertex_color, glow, model]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
@@ -33,7 +39,7 @@ static func mat(c: Color, ink: bool = true, vertex_color: bool = false, glow: fl
 	if glow > 0.0:
 		m.set_shader_parameter("emission_color", c * glow)
 	if ink:
-		m.next_pass = outline()
+		m.next_pass = outline(model)
 	_cache[key] = m
 	return m
 
@@ -50,4 +56,4 @@ static func apply_to_model(root: Node) -> void:
 			var src := mi.mesh.surface_get_material(i)
 			if src is BaseMaterial3D:
 				base = (src as BaseMaterial3D).albedo_color
-			mi.set_surface_override_material(i, mat(base, true, true))
+			mi.set_surface_override_material(i, mat(base, true, true, 0.0, true))

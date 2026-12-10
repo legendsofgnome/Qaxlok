@@ -20,7 +20,7 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.48, 0)
 	add_child(cs)
-	body = Gnome.make("Qaxlok", "#2b4fb0", "#2b4fb0", "#f4f0e8", 1.05)
+	body = Gnome.make("Qaxlok", "#2b4fb0", "#2b4fb0", "#f4f0e8", 1.0)
 	add_child(body)
 	body.add_staff()
 	floor_snap_length = 0.4

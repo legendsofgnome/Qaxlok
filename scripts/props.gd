@@ -274,3 +274,37 @@ static func herb(kind: String) -> Node3D:
 		mi(n, cyl(0.012, 0.012, 0.22, 5), "#4a8a3a", Vector3(0, 0.11, 0), Vector3.ZERO, false)
 		mi(n, sph(0.06), c, Vector3(0, 0.24, 0))
 	return n
+
+# ---------------------------------------------------------------- models exported from the browser game
+## The game's own model for `name` (res://art/props/<name>.glb), toon-shaded, or null if there isn't one.
+static var _art_cache := {}
+static func art(name: String) -> Node3D:
+	var path := "res://art/props/%s.glb" % name.to_lower()
+	if not _art_cache.has(path):
+		_art_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _art_cache[path]
+	if ps == null:
+		return null
+	var n := ps.instantiate() as Node3D
+	Toon.apply_to_model(n)
+	return n
+
+## The first mesh inside an exported model, for drawing many copies at once (trees).
+static func art_mesh(name: String) -> Mesh:
+	var n := art(name)
+	if n == null:
+		return null
+	var mis := n.find_children("*", "MeshInstance3D", true, false)
+	var m: Mesh = (mis[0] as MeshInstance3D).mesh if mis.size() > 0 else null
+	n.free()
+	return m
+
+static func art_aabb(n: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		var b: AABB = mi.transform * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box

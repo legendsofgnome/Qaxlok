@@ -39,7 +39,8 @@ func _build(gname: String, robe: String, hat: String, beard: String, hs: float) 
 		var f := Node3D.new()
 		f.position = Vector3(s * 0.09, 0.05, 0)
 		add_child(f)
-		Props.mi(f, Props.sph(0.06, 0.07, 10), "#4a3426", Vector3(0, 0, 0.03))
+		if _model == null:        # an exported model has its own feet
+			Props.mi(f, Props.sph(0.06, 0.07, 10), "#4a3426", Vector3(0, 0, 0.03))
 		_feet.append(f)
 	scale = Vector3.ONE * hs
 
@@ -63,6 +64,8 @@ func _process(delta: float) -> void:
 
 ## A little staff for Qaxlok; the crystal glows in the colour of the socketed gem.
 func add_staff(gem_color: String = "#7fd0ff") -> Node3D:
+	if _model != null:            # the exported model already holds its staff
+		return null
 	var st := Node3D.new()
 	st.name = "Staff"
 	st.position = Vector3(0.24, 0.32, 0.06)

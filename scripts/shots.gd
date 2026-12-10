@@ -17,15 +17,44 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var w: World = main.world
 	views.append({"name": "01_start", "at": w.spawn, "yaw": w.spawn_r + PI, "pitch": 0.42, "dist": 5.2})
-	for want in [["02_villager", "gnome"], ["03_shrine", "shrine"], ["04_house", "hut"], ["05_windmill", "windmill"], ["06_tent", "festtent"], ["07_bridge", "bridge"]]:
+	for want in [["02_villager", "gnome", 1.6, 4.0], ["03_shrine", "shrine", 1.8, 5.5], ["04_house", "hut", 2.6, 7.0],
+			["05_windmill", "windmill", 4.0, 12.0], ["06_tent", "festtent", 9.0, 8.0], ["07_bridge", "bridge", 2.5, 7.0],
+			["09_oak", "giantoak", 5.0, 13.0], ["10_gate", "gatearch", 3.5, 9.0]]:
 		for o in w.objects:
 			if o["t"] == want[1]:
 				var p := Vector3(float(o["x"]), 0, float(o["z"]))
-				views.append({"name": want[0], "at": p + Vector3(1.5, 0, 4.5), "yaw": 0.25, "pitch": 0.32, "dist": 6.5})
+				var yaw := _open_yaw(w, p, want[2] + want[3])
+				var dir := Vector3(sin(yaw), 0, cos(yaw))
+				views.append({"name": want[0], "at": p + dir * want[2], "yaw": yaw, "pitch": 0.3, "dist": want[3]})
 				break
 	var mid := Vector3(w.W * 0.5, 0, w.H * 0.5)
-	views.append({"name": "08_wide", "at": mid, "yaw": 0.3, "pitch": 0.9, "dist": 12.0})
+	views.append({"name": "08_wide", "at": mid, "yaw": 0.3, "pitch": 0.85, "dist": 34.0})
 	_next()
+
+## The direction to look at `p` from with the fewest trees in the way.
+func _open_yaw(w: World, p: Vector3, reach: float) -> float:
+	var best := 0.0
+	var best_score := -1e9
+	for k in 16:
+		var yaw := k * TAU / 16.0
+		var dir := Vector3(sin(yaw), 0, cos(yaw))
+		var score := 0.0
+		for o in w.objects:
+			if not (o["t"] in ["tree", "appletree", "talltree", "giantoak", "hut", "windmill", "tower", "wall"]):
+				continue
+			var q := Vector3(float(o["x"]), 0, float(o["z"]))
+			for f in [0.45, 0.7, 1.0]:
+				var d: float = (p + dir * reach * float(f)).distance_to(q)
+				if d < 2.2:
+					score -= 2.2 - d
+		var cx := p.x + dir.x * reach
+		var cz := p.z + dir.z * reach
+		if cx < 1 or cz < 1 or cx > w.W - 1 or cz > w.H - 1:
+			score -= 5.0
+		if score > best_score:
+			best_score = score
+			best = yaw
+	return best
 
 func _next() -> void:
 	i += 1
@@ -36,7 +65,7 @@ func _next() -> void:
 	var w: World = main.world
 	var p: Vector3 = v["at"]
 	main.player.global_position = p + Vector3(0, w.height_at(p.x, p.z) + 0.3, 0)
-	main.player.rotation.y = v["yaw"] + PI
+	main.player.rotation.y = v["yaw"]
 	main.rig.yaw = v["yaw"]
 	main.rig.pitch = v["pitch"]
 	main.rig.dist = v["dist"]
