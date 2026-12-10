@@ -46,6 +46,41 @@ jobs:
         with:
           path: build/web
 
+  shots:
+    # Pictures of the game from a few places, rendered in software, pushed to the ci-shots branch.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Software OpenGL and a virtual screen
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 git > /dev/null
+      - name: Import the project
+        run: timeout 300 godot --headless --editor --quit || true
+      - name: Take the pictures
+        run: |
+          mkdir -p shots
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path . -- --shots=$PWD/shots 2>&1 | tail -40 || true
+          ls -la shots
+      - name: Push them to the ci-shots branch
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git config user.name "ci-shots"
+          git config user.email "ci-shots@users.noreply.github.com"
+          cp -r shots /tmp/shots
+          git checkout --orphan ci-shots
+          git rm -rf -q . || true
+          rm -rf ./* || true
+          cp -r /tmp/shots ./shots
+          echo "${GITHUB_SHA}" > shots/commit.txt
+          git add shots
+          git commit -q -m "Screenshots of ${GITHUB_SHA}"
+          git push -f origin ci-shots
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

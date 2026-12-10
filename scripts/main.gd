@@ -37,6 +37,11 @@ func _ready() -> void:
 	ui.act_pressed.connect(act)
 	_refresh_quests()
 	ui.toast("Qaxlok’s Village")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			var sh := Shots.new()
+			sh.main = self
+			add_child(sh)
 
 func _environment() -> void:
 	var env := Environment.new()

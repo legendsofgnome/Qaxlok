@@ -1,0 +1,54 @@
+class_name Shots
+extends Node
+## For the cloud build only: run with `-- --shots=<folder>` and the game puts the camera at a few
+## places around the map, saves a picture of each, and quits. Lets the pictures be checked without
+## opening Godot.
+
+var main: Node
+var dir := ""
+var views: Array = []
+var i := -1
+var wait := 0
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			dir = a.substr(8)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var w: World = main.world
+	views.append({"name": "01_start", "at": w.spawn, "yaw": w.spawn_r + PI, "pitch": 0.42, "dist": 5.2})
+	for want in [["02_villager", "gnome"], ["03_shrine", "shrine"], ["04_house", "hut"], ["05_windmill", "windmill"], ["06_tent", "festtent"], ["07_bridge", "bridge"]]:
+		for o in w.objects:
+			if o["t"] == want[1]:
+				var p := Vector3(float(o["x"]), 0, float(o["z"]))
+				views.append({"name": want[0], "at": p + Vector3(1.5, 0, 4.5), "yaw": 0.25, "pitch": 0.32, "dist": 6.5})
+				break
+	var mid := Vector3(w.W * 0.5, 0, w.H * 0.5)
+	views.append({"name": "08_wide", "at": mid, "yaw": 0.3, "pitch": 0.9, "dist": 12.0})
+	_next()
+
+func _next() -> void:
+	i += 1
+	if i >= views.size():
+		get_tree().quit()
+		return
+	var v: Dictionary = views[i]
+	var w: World = main.world
+	var p: Vector3 = v["at"]
+	main.player.global_position = p + Vector3(0, w.height_at(p.x, p.z) + 0.3, 0)
+	main.player.rotation.y = v["yaw"] + PI
+	main.rig.yaw = v["yaw"]
+	main.rig.pitch = v["pitch"]
+	main.rig.dist = v["dist"]
+	main.rig.global_position = main.player.global_position + Vector3(0, 0.9, 0)
+	wait = 45
+
+func _process(_d: float) -> void:
+	if i < 0 or i >= views.size():
+		return
+	main.rig._manual = 0.0
+	wait -= 1
+	if wait == 0:
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(dir.path_join(views[i]["name"] + ".png"))
+		_next()
