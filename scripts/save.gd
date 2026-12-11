@@ -17,6 +17,7 @@ func _setup_input() -> void:
 		"act": [KEY_SPACE, KEY_ENTER],
 		"cam_left": [KEY_Q],
 		"cam_right": [KEY_E],
+		"grimoire": [KEY_B, KEY_TAB],
 	}
 	for action in keys:
 		if not InputMap.has_action(action):
@@ -25,9 +26,19 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
+	var joy := InputEventJoypadButton.new()
+	joy.button_index = JOY_BUTTON_Y          # Y on Xbox / Triangle on PlayStation
+	InputMap.action_add_event("grimoire", joy)
+
+## Put one more of something in the bag.
+func bag_add(item: String, n := 1) -> void:
+	var bag: Dictionary = data.get("bag", {})
+	bag[item] = int(bag.get(item, 0)) + n
+	data["bag"] = bag
+	save_game()
 
 func load_game() -> void:
-	data = {"mended": [], "chests": [], "shrines": {}, "picked": [], "talked": [], "gems": 0, "plants": 0}
+	data = {"mended": [], "chests": [], "shrines": {}, "picked": [], "talked": [], "gems": 0, "plants": 0, "bag": {}}
 	if FileAccess.file_exists(PATH):
 		var f := FileAccess.open(PATH, FileAccess.READ)
 		var parsed = JSON.parse_string(f.get_as_text())

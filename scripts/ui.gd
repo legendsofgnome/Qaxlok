@@ -4,6 +4,7 @@ extends CanvasLayer
 ## pinch to zoom, the big A button, the dialogue scroll, toasts and the quest list.
 
 signal act_pressed
+signal book_pressed
 
 var player: Player
 var rig: CameraRig
@@ -62,6 +63,14 @@ func _ready() -> void:
 	_a_btn.focus_mode = Control.FOCUS_NONE
 	_a_btn.pressed.connect(func(): act_pressed.emit())
 	_root.add_child(_a_btn)
+	# the Pocket Grimoire button (top right)
+	var bk := BookButton.new()
+	bk.custom_minimum_size = Vector2(84, 84)
+	_anchor(bk, Vector2(1, 0), Rect2(-104, 16, 88, 88))
+	bk.focus_mode = Control.FOCUS_NONE
+	bk.tooltip_text = "Pocket Grimoire (B)"
+	bk.pressed.connect(func(): book_pressed.emit())
+	_root.add_child(bk)
 	# dialogue scroll
 	_dlg = PanelContainer.new()
 	_dlg.add_theme_stylebox_override("panel", _box(PARCH, 10, Color("#7a4a22")))
@@ -209,3 +218,19 @@ func show_marker(screen_pos: Vector2, on: bool) -> void:
 	_marker.visible = on
 	if on:
 		_marker.position = screen_pos - Vector2(17, 17)
+
+
+## A small leather book with a gold clasp, drawn rather than an emoji (web builds may lack emoji fonts).
+class BookButton extends Button:
+	func _ready() -> void:
+		flat = true
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size).grow(-10)
+		draw_rect(Rect2(r.position + Vector2(6, 6), r.size), Color(0, 0, 0, 0.25))
+		draw_rect(r, Color("#6a3520"))
+		draw_rect(Rect2(r.position + Vector2(r.size.x - 12, 4), Vector2(8, r.size.y - 8)), Color("#f6e7c3"))
+		draw_rect(Rect2(r.position, Vector2(8, r.size.y)), Color("#4a2414"))
+		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.32, r.size.y * 0.3), Vector2(r.size.x * 0.4, r.size.y * 0.4)), Color("#f6d77a"), false, 3.0)
+		draw_circle(r.get_center() + Vector2(2, 0), 5.0, Color("#f6d77a"))
+		if is_hovered():
+			draw_rect(r, Color(1, 1, 1, 0.12))

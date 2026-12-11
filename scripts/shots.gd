@@ -33,6 +33,10 @@ func _ready() -> void:
 		if a.begins_with("--views="):
 			only = a.substr(8)
 	views.append({"name": "08_wide", "at": mid, "yaw": 0.3, "pitch": 0.85, "dist": 34.0})
+	views.append({"name": "11_moffy", "at": main.player.global_position, "yaw": 2.6, "pitch": 0.2, "dist": 3.6, "frames": 200})
+	views.append({"name": "12_book_bag", "at": main.player.global_position, "yaw": 2.6, "pitch": 0.3, "dist": 5.0, "book": "Bag"})
+	views.append({"name": "13_book_map", "at": main.player.global_position, "yaw": 2.6, "pitch": 0.3, "dist": 5.0, "book": "Map"})
+	views.append({"name": "14_book_friends", "at": main.player.global_position, "yaw": 2.6, "pitch": 0.3, "dist": 5.0, "book": "Friends"})
 	if only != "":
 		views = views.filter(func(v): return only.split(",").has(v["name"]))
 	_next()
@@ -76,7 +80,14 @@ func _next() -> void:
 	main.rig.pitch = v["pitch"]
 	main.rig.dist = v["dist"]
 	main.rig.global_position = main.player.global_position + Vector3(0, 0.9, 0)
-	wait = 45
+	if v.has("book"):
+		Save.bag_add("rosepuff", 3)
+		Save.bag_add("mintleaf", 2)
+		Save.bag_add("sunpetal", 1)
+		main.book.open(v["book"])
+	elif main.book.visible:
+		main.book.close()
+	wait = int(v.get("frames", 45))
 
 func _process(_d: float) -> void:
 	if i < 0 or i >= views.size():

@@ -11,6 +11,9 @@ var talking: Interactable
 var talk_lines: Array = []
 var talk_i := 0
 var talk_name := ""
+var quest_lines: Array = []
+var moffy: Moffy
+var book: Grimoire
 
 func _ready() -> void:
 	_environment()
@@ -35,6 +38,19 @@ func _ready() -> void:
 	ui.player = player
 	ui.rig = rig
 	ui.act_pressed.connect(act)
+	book = Grimoire.new()
+	book.main = self
+	ui.add_child(book)
+	ui.book_pressed.connect(func(): book.toggle())
+	moffy = Moffy.new()
+	moffy.name = "Moffy"
+	moffy.player = player
+	add_child(moffy)
+	moffy.global_position = player.global_position + Vector3(-1.5, 2.0, -1.0)
+	get_tree().create_timer(2.5).timeout.connect(func(): moffy.say([
+		"Morning, Qaxlok! Ooh, you’ve got that look. You’ve forgotten something again, haven’t you?",
+		"Never mind. I’m Moffy, I’m extremely blue, and I am coming with you. Somebody has to.",
+		"Press B, or the book up there, if you need your Grimoire."]))
 	_refresh_quests()
 	ui.toast("Qaxlok’s Village")
 	for arg in OS.get_cmdline_user_args():
@@ -137,7 +153,14 @@ func _npc_idle(it: Interactable, delta: float) -> void:
 	it.position.y = world.height_at(it.position.x, it.position.z)
 
 # ---------------------------------------------------------------- pressing A
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("grimoire") and not talking:
+		book.toggle()
+		get_viewport().set_input_as_handled()
+
 func act() -> void:
+	if book and book.visible:
+		return
 	if talking:
 		_advance_talk()
 		return
@@ -164,6 +187,8 @@ func act() -> void:
 					Save.add_to("mended", it.id)
 					_burst(it.global_position + Vector3(0, 0.4, 0), Color("#8fc8ff"))
 					ui.toast("Mended! Good as new.")
+					if Save.data["mended"].size() == 1:
+						moffy.say(["Ooh! Sparkly. Do it again."])
 				_cast(mend_pot)
 			else:
 				ui.toast("It’s already whole.")
@@ -181,7 +206,8 @@ func act() -> void:
 					Save.data["gems"] = int(Save.data["gems"]) + 2
 					ui.toast("Two shiny gems!")
 				else:
-					ui.toast("Inside: a %s! (It will matter in the full game.)" % loot)
+					Save.bag_add(loot)
+					ui.toast("Inside: a %s! It’s in your Grimoire’s Bag." % String(loot).capitalize())
 				Save.save_game()
 				_burst(it.global_position + Vector3(0, 0.5, 0), Color("#ffd36a"))
 			else:
@@ -207,6 +233,7 @@ func act() -> void:
 			it.queue_free()
 		"herb":
 			Save.data["plants"] = int(Save.data["plants"]) + 1
+			Save.bag_add(String(it.extra["herb"]))
 			Save.add_to("picked", it.id)
 			ui.toast("Picked: %s" % String(it.extra["herb"]).capitalize())
 			world.interactables.erase(it)
@@ -284,9 +311,10 @@ func _refresh_quests() -> void:
 					lit = true
 	var npcs := world.npcs.size()
 	var talked: int = Save.data["talked"].size()
-	ui.set_quests([
+	quest_lines = [
 		["Mend the broken pots and barrels (%d/%d)" % [pots_ok, pots], pots_ok == pots],
 		["Mend and light a wizard shrine", lit],
 		["Open the chests (%d/%d)" % [chests_open, chests], chests_open == chests],
 		["Say hello to everyone (%d/%d)" % [mini(talked, npcs), npcs], talked >= npcs],
-	], int(Save.data["gems"]), int(Save.data["plants"]))
+	]
+	ui.set_quests(quest_lines, int(Save.data["gems"]), int(Save.data["plants"]))
